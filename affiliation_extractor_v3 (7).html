@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Affiliation Extractor</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--ink:#0f172a;--mut:#64748b;--line:#e5eaf3;--bg:#f3f6fc;--p:#4f46e5;--p2:#06b6d4;--ok:#16a34a;--warn:#d97706;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",system-ui,Arial,sans-serif}
+header{background:linear-gradient(120deg,#312e81,#4f46e5 55%,#06b6d4);color:#fff;padding:38px max(22px,calc((100% - 1150px)/2)) 70px}
+header h1{margin:0 0 8px;font-size:30px;letter-spacing:-.5px}header p{margin:0;opacity:.88;font-size:15px}
+main{max-width:1150px;margin:-42px auto 30px;padding:0 20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;margin-bottom:20px;box-shadow:0 10px 30px #1e1b4b12}
+h2{font-size:18px;margin:0 0 16px;display:flex;align-items:center;gap:10px}
+h2 i{font-style:normal;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:14px}
+.muted{color:var(--mut);font-size:13px;line-height:1.55}
+.drop{border:2px dashed #c7d2fe;border-radius:16px;padding:30px;text-align:center;background:linear-gradient(#f8f9ff,#f2f7ff);transition:.2s;cursor:pointer}
+.drop.over{border-color:var(--p);background:#eef0ff;transform:scale(1.01)}
+.drop .ic{font-size:36px}.drop b{display:block;margin:6px 0 4px;font-size:16px}
+.controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:20px}
+.field{display:flex;flex-direction:column;gap:7px;min-width:210px}.field label{font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.5px}
+select,input[type=search]{font:inherit;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+select:focus,input:focus{outline:2px solid #c7d2fe;border-color:var(--p)}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;padding-bottom:11px}
+button{border:0;border-radius:11px;padding:11px 18px;font:inherit;font-weight:650;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--p),#6366f1);box-shadow:0 4px 12px #4f46e540;transition:.15s}
+button:hover:not(:disabled){transform:translateY(-1px)}button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+button.sec{background:#eef0fb;color:#3730a3;box-shadow:none}button.dl{background:linear-gradient(135deg,#059669,#10b981)}
+.status{font-size:13px;margin-top:14px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+.stat{border-radius:14px;padding:16px 18px;color:#fff}.stat b{display:block;font-size:28px;line-height:1.1}.stat span{font-size:12px;opacity:.9}
+.s1{background:linear-gradient(135deg,#6366f1,#818cf8)}.s2{background:linear-gradient(135deg,#0891b2,#22d3ee)}.s3{background:linear-gradient(135deg,#059669,#34d399)}.s4{background:linear-gradient(135deg,#d97706,#fbbf24)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tw{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:1100px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f5f7ff;position:sticky;top:0;z-index:1;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#475569}
+tbody tr:hover{background:#fafbff}td.n{color:var(--mut);width:50px}td.o{width:46%;min-width:440px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}td.a{width:28%;font-weight:600;line-height:1.6}td.c{width:12%}td.s{width:10%;color:var(--mut)}td.s.w{color:var(--warn)}
+.chip{display:inline-block;margin:0 6px 6px 0;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.3}
+.org{background:#eef0ff;color:#3730a3;border:1px solid #c7d2fe;letter-spacing:.2px}.cty{background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc}
+.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}.rv{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+.empty{color:#94a3b8}.hidden{display:none}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+th input,th select{display:block;width:100%;margin-top:7px;padding:6px 8px;font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;border-radius:8px}
+code{background:#eef2ff;padding:2px 7px;border-radius:6px;color:#3730a3;font-size:12px}
+footer{text-align:center;color:#8190a3;font-size:12px;padding:6px 20px 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎓 Affiliation Extractor</h1>
+  <p>Upload bulk affiliation records and get clean, unique organizations (UPPERCASE) and countries.</p>
+</header>
+<main>
+  <section class="panel">
+    <h2><i>1</i>Upload your Excel / CSV file</h2>
+    <div class="drop" id="drop">
+      <div class="ic">📂</div><b>Drag &amp; drop a file here, or click to browse</b>
+      <span class="muted">.xlsx, .xls or .csv &middot; processed only in your browser</span>
+      <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+    </div>
+    <div class="controls">
+      <div class="field"><label for="sheetSelect">Worksheet</label><select id="sheetSelect" disabled><option>Upload a file first</option></select></div>
+      <div class="field"><label for="columnSelect">Affiliation column</label><select id="columnSelect" disabled><option>Select a worksheet first</option></select></div>
+      <label class="chk"><input type="checkbox" id="hdr" checked> First row is a header</label>
+      <button id="processBtn" disabled>⚡ Process affiliations</button>
+      <button id="demoBtn" class="sec">Try sample data</button>
+    </div>
+    <div id="fileStatus" class="status">No file selected.</div>
+  </section>
+
+  <section id="resultsPanel" class="panel hidden">
+    <h2><i>2</i>Extraction results</h2>
+    <div class="stats">
+      <div class="stat s1"><b id="recordCount">0</b><span>Records processed</span></div>
+      <div class="stat s2"><b id="orgCount">0</b><span>Unique organizations</span></div>
+      <div class="stat s3"><b id="ctyCount">0</b><span>Unique countries</span></div>
+      <div class="stat s4"><b id="reviewCount">0</b><span>Records needing review</span></div>
+    </div>
+    <div class="bar">
+      <input type="search" id="filterBox" placeholder="🔍 Search results…" style="min-width:260px">
+      <button id="clearBtn" class="sec" type="button">✕ Clear all filters</button>
+      <span class="muted" id="showing"></span>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Row</th><th>Original affiliation text</th><th>Extracted affiliations<input id="fAff" type="search" list="affList" placeholder="Type or pick to filter…" autocomplete="off"><datalist id="affList"></datalist></th><th>Countries<select id="fCty"></select></th><th>Status<select id="fSt"></select></th></tr></thead>
+      <tbody id="resultsBody"></tbody>
+    </table></div>
+    <div class="actions">
+      <button id="downloadBtn" class="dl">⬇ Download processed Excel</button>
+      <button id="resetBtn" class="sec">Start again</button>
+    </div>
+    <p class="muted">Rule-based extraction (not an AI model): please review flagged rows. Multiple values are separated by <code>|</code> in the Excel download.</p>
+  </section>
+</main>
+<footer>Prototype · Review extracted names before using them in formal patent or research analysis.</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+//<core>
+const NAMES="Afghanistan,Albania,Algeria,Angola,Argentina,Armenia,Australia,Austria,Azerbaijan,Bahrain,Bangladesh,Belarus,Belgium,Benin,Bhutan,Bolivia,Bosnia and Herzegovina,Botswana,Brazil,Bulgaria,Burkina Faso,Burundi,Cambodia,Cameroon,Canada,Chad,Chile,Colombia,Congo,Costa Rica,Croatia,Cuba,Cyprus,Denmark,Dominican Republic,Ecuador,Egypt,El Salvador,Estonia,Ethiopia,Fiji,Finland,France,Gabon,Gambia,Germany,Ghana,Greece,Guatemala,Guinea,Haiti,Honduras,Hungary,Iceland,India,Indonesia,Iran,Iraq,Ireland,Israel,Italy,Jamaica,Japan,Jordan,Kazakhstan,Kenya,Kuwait,Kyrgyzstan,Latvia,Lebanon,Libya,Liechtenstein,Lithuania,Luxembourg,Macau,Madagascar,Malawi,Malaysia,Mali,Malta,Mauritius,Mexico,Moldova,Monaco,Mongolia,Montenegro,Morocco,Mozambique,Namibia,Nepal,New Zealand,Nicaragua,Niger,Nigeria,Norway,Oman,Pakistan,Panama,Papua New Guinea,Paraguay,Peru,Philippines,Poland,Portugal,Puerto Rico,Qatar,Romania,Russia,Rwanda,Saudi Arabia,Senegal,Serbia,Singapore,Slovakia,Slovenia,Somalia,South Africa,South Sudan,Spain,Sri Lanka,Sudan,Sweden,Switzerland,Taiwan,Tajikistan,Tanzania,Thailand,Togo,Trinidad and Tobago,Tunisia,Turkmenistan,Uganda,Ukraine,Uruguay,Uzbekistan,Venezuela,Vietnam,Yemen,Zambia,Zimbabwe,Hong Kong,Netherlands,Syria,Myanmar,Laos,Palestine,Brunei,Czechia,Eswatini,North Macedonia,Cabo Verde,Ivory Coast,North Korea,South Korea,United Kingdom,United Arab Emirates,Turkey";
+const SPECIAL="Brazil:brasil;Georgia:republic of georgia|georgia (country);USA:united states of america|united states|u.s.a.|u.s.|usa;United Kingdom:u.k.|uk|great britain|england|scotland|wales|northern ireland;South Korea:republic of korea|korea, republic of|korea (south)|korea;North Korea:dpr korea|d.p.r. korea|democratic people's republic of korea;China:people's republic of china|p.r. china|pr china|p.r.china;Hong Kong:hong kong sar;Taiwan:republic of china|taiwan, roc;Iran:islamic republic of iran|iran, islamic republic of;Russia:russian federation;Turkey:türkiye|turkiye;United Arab Emirates:uae|u.a.e.;Vietnam:viet nam;Czechia:czech republic;Netherlands:the netherlands|holland;Myanmar:burma;Syria:syrian arab republic;Laos:lao pdr|lao people's democratic republic;Palestine:state of palestine|west bank|gaza;Brunei:brunei darussalam;Ivory Coast:côte d'ivoire|cote d'ivoire;Congo (DRC):democratic republic of the congo|dr congo|d.r. congo|drc;North Macedonia:macedonia;Eswatini:swaziland;Cabo Verde:cape verde";
+const AMBIG=new Set(["jordan","chad"]);
+const PLACES={
+ "USA":"alabama,alaska,arizona,arkansas,california,colorado,connecticut,delaware,florida,hawaii,idaho,illinois,indiana,iowa,kansas,kentucky,louisiana,maine,maryland,massachusetts,michigan,minnesota,mississippi,missouri,montana,nebraska,nevada,new hampshire,new jersey,new mexico,new york,north carolina,north dakota,ohio,oklahoma,oregon,pennsylvania,rhode island,south carolina,south dakota,tennessee,texas,utah,vermont,virginia,washington,west virginia,wisconsin,wyoming,district of columbia",
+ "Georgia":"tbilisi","Iran":"tehran,isfahan,shiraz,tabriz,mashhad,qom,ahvaz,kerman,karaj",
+ "India":"andhra pradesh,assam,bihar,chhattisgarh,goa,gujarat,haryana,himachal pradesh,jharkhand,karnataka,kerala,madhya pradesh,maharashtra,odisha,orissa,punjab,rajasthan,tamil nadu,telangana,uttar pradesh,uttarakhand,west bengal,delhi,new delhi,chennai,mumbai,pune,bangalore,bengaluru,hyderabad,kolkata,kanpur,kharagpur,coimbatore,erode",
+ "China":"beijing,shanghai,guangdong,zhejiang,jiangsu,shenzhen,wuhan,hubei,sichuan,hangzhou,nanjing,guangzhou,tianjin,chengdu,harbin",
+ "Canada":"ontario,quebec,british columbia,alberta,manitoba,nova scotia,toronto,montreal,vancouver",
+ "Australia":"new south wales,queensland,tasmania,sydney,melbourne",
+ "United Kingdom":"london,edinburgh,manchester,glasgow",
+ "Germany":"bavaria,bayern,berlin,munich,hamburg","Japan":"tokyo,osaka,kyoto","South Korea":"seoul,suwon,daejeon",
+ "France":"paris","Italy":"rome,milan","Spain":"madrid,barcelona","Egypt":"cairo","Saudi Arabia":"riyadh,jeddah","Pakistan":"lahore,karachi,islamabad",
+ "Bangladesh":"dhaka","Turkey":"istanbul,ankara","Israel":"tel aviv,jerusalem,haifa","Russia":"moscow","Brazil":"sao paulo"
+};
+const US_CODES=new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "));
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), LT="A-Za-zÀ-ÿ";
+const mkRe=m=>new RegExp(`(?<![${LT}])(${[...m.keys()].sort((a,b)=>b.length-a.length).map(reEsc).join("|")})(?![${LT}])`,"gi");
+const cMap=new Map(),pMap=new Map();
+NAMES.split(",").forEach(n=>cMap.set(n.toLowerCase(),n));
+SPECIAL.split(";").forEach(l=>{const [n,a]=l.split(":");cMap.set(n.toLowerCase(),n);a.split("|").forEach(x=>cMap.set(x.trim().toLowerCase(),n));});
+cMap.delete("georgia");
+for(const [c,l] of Object.entries(PLACES))l.split(",").forEach(p=>pMap.set(p,c));
+const cRe=mkRe(cMap),pRe=mkRe(pMap);
+const fixQ=t=>String(t).replace(/[’‘]/g,"'");
+function lastMatch(re,map,text,ambig){
+  let best=null,m;re.lastIndex=0;
+  while((m=re.exec(text))){
+    const k=m[1].toLowerCase();
+    if(k==="mexico"&&/new\s$/i.test(text.slice(0,m.index)))continue;
+    if(ambig&&AMBIG.has(k)&&!/^[\s,.;)\d-]*$/.test(text.slice(m.index+m[0].length)))continue;
+    best=map.get(k);
+  }
+  return best;
+}
+function detectCountry(text,org){
+  const t=fixQ(text);
+  let c=lastMatch(cRe,cMap,t,true);
+  if(!c&&/(?<![A-Za-z.])US(?![A-Za-z.])/.test(t))c="USA";
+  if(c)return {c,inf:false};
+  let rest=t;
+  if(org){const i=t.toLowerCase().indexOf(fixQ(org).toLowerCase());if(i>=0)rest=t.slice(0,i)+" , "+t.slice(i+org.length);}
+  const pc=lastMatch(pRe,pMap,rest,false);
+  return pc?{c:pc,inf:true}:null;
+}
+const KW=/\b(universit\w*|institut\w*|college|hospital|medical cent(?:er|re)|laborator\w*|academy|corporation|corp|company|ltd|limited|inc|gmbh|llc|plc|school|cent(?:er|re)|foundation|council|observatory|agency|ministry|polytechnic|clinic|technolog(?:y|ies)|hochschule)\b/i;
+const DEPT=/^(department|dept\.?|faculty|division|school of|centre for|center for|laboratory of|lab of|section|unit)\b/i;
+const NONORG=/^(department|dept\.?|faculty|division|school of|street|road|avenue|building|po box|postal code)/i;
+const ABBR=/^(MIT|IIT\s*\w*|NIT\s*\w*|IISc|CSIR(?:[-– ].+)?|CERN|NASA|CNRS|RIKEN|ETH\s*\w*|KAIST|POSTECH)$/i;
+const cleanText=v=>String(v??"").replace(/\s+/g," ").replace(/^[\s,;|]+|[\s,;|]+$/g,"").trim();
+const onlyPlace=p=>{const t=fixQ(p);return !/[A-Za-z]/.test(t.replace(cRe," ").replace(pRe," ").replace(/\bUS\b/," "))||/^[A-Z]{2}\s+\d{5}/.test(t);};
+const EMAIL=/(?:\b(?:electronic\s+address|e-?mail(?:\s+address)?)\s*[:\-]?\s*)?[\w.+%'-]*\s?[@＠]\s?[\w-]+(?:\.[\w-]+)+\.?|[\w.+-]+\s*[\[(]\s*at\s*[\])]\s*[\w-]+(?:\.[\w-]+)+|\b[\w.-]*(?:gmail|yahoo|hotmail|outlook|live|aol|icloud|protonmail|qq|163|126|rediffmail)\.[a-z]{2,}(?:\.[a-z]{2,})?\b/gi;
+const stripEmails=t=>String(t??"").replace(EMAIL," ").replace(/\b(?:electronic\s+address|e-?mail(?:\s+address)?)\s*:?/gi," ");
+const BUL=/[•●▪◦■□▶►·‣⁃∙○◆◇★☆]/g;
+const CONN=/(?:\b(?:of|and|for|in|the|at|de|del|la|di|von|van|des|du|et|und|der)|[&,\-–])\s*$/i;
+const ABB=new Set("co ltd inc corp pvt pty plc llc univ dept dr prof st mt ft no jr sr vs etc intl natl inst hosp ctr sch lab assoc gov mr mrs ms mgmt tech sci res med".split(" "));
+function joinLines(t){const o=[];for(const l of t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){if(o.length&&(CONN.test(o[o.length-1])||/^[a-z]/.test(l)))o[o.length-1]+=" "+l;else o.push(l);}return o.join("\n");}
+function splitSentences(s){
+  const out=[],re=/\.\s+(?=[A-Z])/g;let last=0,m;
+  while((m=re.exec(s))){
+    const before=s.slice(last,m.index),w=(before.match(/([A-Za-z]+)$/)||[])[1]||"";
+    if(w.length<2||(w.length===2&&!/^[A-Z]{2}$/.test(w))||ABB.has(w.toLowerCase()))continue;
+    out.push(before);last=m.index+m[0].length;
+  }
+  out.push(s.slice(last));return out;
+}
+const tidy=s=>stripNum(s).replace(/^[\s.\-–]+/,"").replace(/(?<!\b(?:ltd|inc|co|corp|pvt|pty))[.\s]+$/i,"").replace(/\.{2,}/g,".").trim();
+const stripNum=p=>p.replace(/^(?!3M\b)(?:[\d¹²³⁴⁵⁶⁷⁸⁹⁰]+[\s,.*†‡§)\]-]*)+(?=[A-Za-zÀ-ÿ])/,"").replace(/[\s,-]+\d{3,}(?:[\s-]\d+)*$/,"").trim();
+const ADDR=/\b(?:street|road|avenue|lane|boulevard|blvd|highway|hwy|floor|bldg|suite|room|apt|apartment|nagar|marg|plot|near|behind|opposite|postal|pincode|rue|calle|strasse|straße|platz|rua|avenida|viale|piazza)\b|\bbuilding\s*\w?\d|\bp\.?\s?o\.?\s?box\b|\bzip\b/i;
+const isAddr=p=>ADDR.test(p)||(/\b\d+\b/.test(p)&&!KW.test(p));
+function splitBlocks(text){
+  const t=joinLines(stripEmails(text).replace(BUL," "));
+  const bl=t.split(/\n+|\s*;\s*|\s*\|\s*|\s*(?:\(\d+\)|\d+[.)])\s*/).flatMap(splitSentences).map(cleanText).map(stripNum).map(tidy).filter(Boolean);
+  const res=[];
+  for(let i=0;i<bl.length;i++){let b=bl[i];while(DEPT.test(b)&&!extractOrganization(b)&&i+1<bl.length){i++;b+=", "+bl[i];}res.push(b);}
+  return res;
+}
+const STOP=new Set("a an and or the of in for at by on to with from av".split(" "));
+const SUFG=/\b(?:co|ltd|limited|inc|incorporated|corp|corporation|llc|plc|gmbh|pty|pvt|ag|bv|nv|kg|oy|ab|srl|company)\b\.?/gi;
+function validOrg(o){
+  const s=tidy(o).trim();
+  if(ABBR.test(s))return true;
+  if(s.replace(/[^A-Za-zÀ-ÿ]/g,"").length<4)return false;
+  const words=s.split(/\s+/).filter(w=>!STOP.has(w.toLowerCase().replace(/[^a-z]/g,"")));
+  if(!words.length)return false;
+  const core=s.replace(SUFG," ").replace(/[,.]+/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w.toLowerCase().replace(/[^a-z]/g,"")));
+  if(!core.length)return false;
+  if(core.length<words.length&&core.length<2&&!KW.test(core.join(" ")))return false;
+  return KW.test(s)||core.length>=2;
+}
+function extractOrganization(block){
+  const SUF=/^(co\.?|ltd\.?|limited|inc\.?|incorporated|corp\.?|corporation|llc|l\.l\.c\.?|plc|gmbh|pty\.?|pvt\.?|private limited|s\.?a\.?|ag|b\.?v\.?|n\.?v\.?|kg|oy|ab|s\.?r\.?l\.?|company)$/i;
+  const raw=block.split(/\s*,\s*/).map(p=>stripNum(cleanText(p.replace(/\([^)]*\)/g,"")))).filter(p=>p&&!/@|^[\w.-]+\.(com|org|net|edu|gov)$/i.test(p)),merged=[];
+  for(const p of raw){if(SUF.test(p)&&merged.length)merged[merged.length-1]+=", "+p;else merged.push(p);}
+  const parts=merged.filter(p=>!onlyPlace(p)&&!isAddr(p));
+  for(let i=parts.length-1;i>=0;i--)if(KW.test(parts[i])&&!DEPT.test(parts[i])&&validOrg(parts[i]))return tidy(parts[i]);
+  for(let i=parts.length-1;i>=0;i--)if(ABBR.test(parts[i]))return tidy(parts[i]);
+  return tidy(parts.find(p=>!NONORG.test(p)&&!/^\d/.test(p)&&validOrg(p))||"");
+}
+function parseAffiliationCell(value){
+  const affiliations=[],countries=[],review=[];
+  for(const block of splitBlocks(value)){
+    const orgRaw=extractOrganization(block),org=orgRaw.toUpperCase(),det=detectCountry(block,orgRaw),country=det&&det.c;
+    if(org&&!affiliations.includes(org))affiliations.push(org);
+    if(country&&!countries.includes(country))countries.push(country);
+    if(!org&&!onlyPlace(block))review.push("Organization unclear");
+    if(det&&det.inf)review.push("Country taken from state/city name - verify");
+    if(!country&&org)review.push("Country not found in text - check manually");
+  }
+  return {affiliations,countries,review:[...new Set(review)]};
+}
+//</core>
+
+let workbook=null,activeRows=[],outputRows=[],sourceFileName="affiliations";
+function loadWorkbook(wb){
+  workbook=wb;const s=$("sheetSelect");s.innerHTML="";
+  wb.SheetNames.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;s.appendChild(o);});
+  s.disabled=false;populateColumns();
+}
+function populateColumns(){
+  activeRows=XLSX.utils.sheet_to_json(workbook.Sheets[$("sheetSelect").value],{header:1,defval:""});
+  const max=Math.max(1,...activeRows.map(r=>r.length)),sel=$("columnSelect");sel.innerHTML="";
+  for(let i=0;i<max;i++){
+    const h=cleanText(activeRows[0]?.[i]||"").slice(0,30),o=document.createElement("option");
+    o.value=i;o.textContent="Column "+XLSX.utils.encode_col(i)+(h?" — "+h:"");sel.appendChild(o);
+  }
+  sel.disabled=false;$("processBtn").disabled=false;
+}
+async function readFile(file){
+  if(!file)return;
+  sourceFileName=file.name.replace(/\.[^.]+$/,"");
+  try{loadWorkbook(XLSX.read(await file.arrayBuffer(),{type:"array"}));$("fileStatus").textContent="✅ Loaded "+file.name+". Select the column that has the affiliation details.";}
+  catch(e){$("fileStatus").textContent="Could not read this file. Please use a valid Excel or CSV file.";}
+}
+const drop=$("drop");
+drop.onclick=()=>$("fileInput").click();
+$("fileInput").onchange=e=>readFile(e.target.files[0]);
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>readFile(e.dataTransfer.files[0]));
+$("sheetSelect").onchange=populateColumns;
+
+$("processBtn").onclick=()=>{
+  if(!workbook)return;
+  const col=Number($("columnSelect").value),skip=$("hdr").checked?1:0;
+  outputRows=activeRows.map((row,i)=>{
+    const raw=row[col]??"",p=parseAffiliationCell(raw);
+    return {rowNumber:i+1,original:raw,affiliations:p.affiliations,countries:p.countries,review:p.review};
+  }).filter((r,i)=>i>=skip&&String(r.original).trim()!=="");
+  $("filterBox").value="";renderResults();
+  $("resultsPanel").scrollIntoView({behavior:"smooth"});
+};
+function renderRows(){
+  const q=$("filterBox").value.trim().toLowerCase();
+  const fa=$("fAff").value.trim().toLowerCase(),fc=$("fCty").value,fs=$("fSt").value;
+  const list=outputRows.filter(r=>{
+    if(q&&!(r.original+" "+r.affiliations.join(" ")+" "+r.countries.join(" ")+" "+r.review.join(" ")).toLowerCase().includes(q))return false;
+    if(fa&&!r.affiliations.some(x=>x.toLowerCase().includes(fa)))return false;
+    if(fc==="__none"){if(r.countries.length)return false;}else if(fc&&!r.countries.includes(fc))return false;
+    if(fs==="__ok"){if(r.review.length)return false;}else if(fs==="__rev"){if(!r.review.length)return false;}else if(fs&&!r.review.includes(fs))return false;
+    return true;});
+  $("resultsBody").innerHTML=list.map(r=>`<tr><td class="n">${r.rowNumber}</td><td class="o">${esc(r.original)}</td>`+
+    `<td class="a">${r.affiliations.map(esc).join(" | ")||"—"}</td>`+
+    `<td class="c">${r.countries.map(esc).join(" | ")||"—"}</td>`+
+    `<td class="s${r.review.length?" w":""}">${r.review.length?esc(r.review.join("; ")):"OK"}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">No matching records.</td></tr>';
+  $("showing").textContent=`Showing ${list.length} of ${outputRows.length} records`;
+}
+function fillFilters(){
+  const u=a=>[...new Set(a)].sort();
+  $("affList").innerHTML=u(outputRows.flatMap(r=>r.affiliations)).map(x=>`<option value="${esc(x)}">`).join("");
+  $("fAff").value="";
+  $("fCty").innerHTML='<option value="">All countries</option><option value="__none">(No country)</option>'+u(outputRows.flatMap(r=>r.countries)).map(x=>`<option>${esc(x)}</option>`).join("");
+  $("fSt").innerHTML='<option value="">All status</option><option value="__ok">OK</option><option value="__rev">Needs review (any)</option>'+u(outputRows.flatMap(r=>r.review)).map(x=>`<option>${esc(x)}</option>`).join("");
+}
+function renderResults(){
+  fillFilters();
+  $("resultsPanel").classList.remove("hidden");
+  $("recordCount").textContent=outputRows.length;
+  $("orgCount").textContent=new Set(outputRows.flatMap(r=>r.affiliations)).size;
+  $("ctyCount").textContent=new Set(outputRows.flatMap(r=>r.countries)).size;
+  $("reviewCount").textContent=outputRows.filter(r=>r.review.length).length;
+  renderRows();
+}
+$("filterBox").oninput=renderRows;$("fAff").oninput=renderRows;$("fCty").onchange=renderRows;$("fSt").onchange=renderRows;
+$("clearBtn").onclick=()=>{$("filterBox").value="";$("fAff").value="";$("fCty").value="";$("fSt").value="";renderRows();};
+$("downloadBtn").onclick=()=>{
+  const data=[["Original row","Original affiliation text","Unique affiliations","Unique countries","Review flag"],
+    ...outputRows.map(r=>[r.rowNumber,r.original,r.affiliations.join("|"),r.countries.join("|"),r.review.join("; ")])];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws["!cols"]=[{wch:12},{wch:65},{wch:55},{wch:35},{wch:28}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Extracted");
+  XLSX.writeFile(wb,sourceFileName+"_extracted.xlsx");
+};
+$("resetBtn").onclick=()=>{
+  workbook=null;activeRows=[];outputRows=[];$("fileInput").value="";
+  $("resultsPanel").classList.add("hidden");$("fileStatus").textContent="No file selected.";
+  $("sheetSelect").innerHTML="<option>Upload a file first</option>";$("sheetSelect").disabled=true;
+  $("columnSelect").innerHTML="<option>Select a worksheet first</option>";$("columnSelect").disabled=true;$("processBtn").disabled=true;
+};
+$("demoBtn").onclick=()=>{
+  const demo=[["Affiliation details"],
+    ["Department of Chemistry, Harvard University, USA; Department of Physics, MIT, USA; Harvard Medical School, USA; Samsung Research, Suwon, South Korea"],
+    ["CSIR-National Chemical Laboratory, Pune, India; Indian Institute of Technology Madras, Chennai, India"],
+    ["Department of Computer Science, University of Oxford, United Kingdom; Google Research, California, USA"],
+    ["Department of Physics, Sharif University of Technology, Tehran, Iran; Iran University of Science and Technology, Tehran, Iran; Islamic Azad University, Isfahan, Islamic Republic of Iran"]];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(demo),"Sample");
+  sourceFileName="sample_affiliations";loadWorkbook(wb);$("fileStatus").textContent="Sample data loaded. Click Process affiliations.";
+};
+</script>
+</body>
+</html>
